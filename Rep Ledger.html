@@ -1,0 +1,441 @@
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<title>Rep Ledger</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;700&display=swap">
+<style>
+/* Layout: single-column app, sticky tab bar, verdict summary first, then chart, then entries. */
+:root{
+  --bg:#eef1f4; --surface:#ffffff; --fg:#14202b; --muted:#5d6b78; --line:#d5dce3;
+  --weight:#2563c9; --muscle:#17895b; --fat:#d9531e; --accent:#14202b; --accent-fg:#ffffff;
+  --good:#17895b; --warn:#b7791f; --bad:#c2410c; --soft:#e4e9ee;
+  --font-d:'Space Grotesk',system-ui,sans-serif; --font-b:'Inter',system-ui,sans-serif;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --bg:#0f161d; --surface:#18222c; --fg:#e8edf2; --muted:#93a2b0; --line:#2b3947;
+  --weight:#6ea0ff; --muscle:#46c791; --fat:#ff8a5c; --accent:#e8edf2; --accent-fg:#0f161d;
+  --good:#46c791; --warn:#e3b04b; --bad:#ff8a5c; --soft:#222f3b; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#0f161d; --surface:#18222c; --fg:#e8edf2; --muted:#93a2b0; --line:#2b3947;
+  --weight:#6ea0ff; --muscle:#46c791; --fat:#ff8a5c; --accent:#e8edf2; --accent-fg:#0f161d;
+  --good:#46c791; --warn:#e3b04b; --bad:#ff8a5c; --soft:#222f3b; color-scheme:dark}
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--fg);font:15px/1.5 var(--font-b);
+  padding-block:0 48px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+.wrap{max-width:760px;margin:0 auto}
+h1,h2,h3{font-family:var(--font-d);margin:0;text-wrap:balance}
+header{display:flex;justify-content:space-between;align-items:baseline;gap:12px;padding-top:20px}
+h1{font-size:24px;letter-spacing:-.01em}
+.sub{color:var(--muted);font-size:13px}
+nav{position:sticky;top:env(safe-area-inset-top,0px);z-index:5;background:var(--bg);display:flex;gap:4px;padding:12px 0;margin-top:8px}
+body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);z-index:10;background:var(--bg)}
+nav button{flex:1;font:600 14px var(--font-b);padding:10px 8px;border:1px solid var(--line);background:var(--surface);color:var(--muted);border-radius:8px;cursor:pointer}
+nav button[aria-selected="true"]{background:var(--accent);color:var(--accent-fg);border-color:var(--accent)}
+button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:2px solid var(--weight);outline-offset:2px}
+section.panel{display:flex;flex-direction:column;gap:16px}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:16px;min-width:0}
+.banner{background:var(--soft);border-radius:8px;padding:10px 14px;font-size:13px;color:var(--muted)}
+.verdicts{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px}
+.v{display:flex;flex-direction:column;gap:2px;min-width:0}
+.v .lab{font-size:12px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted)}
+.v .big{font:700 26px var(--font-d);font-variant-numeric:tabular-nums}
+.v .note{font-size:13px;font-weight:600}
+.good{color:var(--good)}.warn{color:var(--warn)}.bad{color:var(--bad)}.flat{color:var(--muted)}
+.seg{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px}
+.seg button{font:600 13px var(--font-b);padding:6px 12px;border-radius:999px;border:1px solid var(--line);background:var(--surface);color:var(--fg);cursor:pointer}
+.seg button[aria-pressed="true"]{background:var(--fg);color:var(--bg);border-color:var(--fg)}
+svg{width:100%;height:auto;display:block}
+svg text{fill:var(--muted);font:11px var(--font-b);font-variant-numeric:tabular-nums}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,160px),1fr));gap:12px}
+.grid>label{min-width:0}
+input[type=date]{-webkit-appearance:none;appearance:none;min-height:42px;max-width:100%}
+label{display:flex;flex-direction:column;gap:4px;font-size:12px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted)}
+input,select,textarea{font:15px var(--font-b);padding:9px 10px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--fg);min-width:0;width:100%}
+.btn{font:600 14px var(--font-b);padding:10px 16px;border-radius:8px;border:1px solid var(--accent);background:var(--accent);color:var(--accent-fg);cursor:pointer}
+.btn.ghost{background:transparent;color:var(--fg);border-color:var(--line)}
+.btn:disabled{opacity:.5;cursor:default}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.drop{border:1.5px dashed var(--line);border-radius:10px;padding:22px;text-align:center;color:var(--muted);cursor:pointer}
+.drop img{max-height:220px;border-radius:8px;margin-top:10px}
+table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums;font-size:14px}
+th,td{text-align:left;padding:8px 6px;border-bottom:1px solid var(--line)}
+th{font-size:12px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);font-weight:500}
+.scroll{overflow-x:auto}
+.week{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px}
+.day{border:1px solid var(--line);border-radius:8px;padding:8px 4px;text-align:center;font-size:12px;background:var(--surface);min-width:0}
+.day b{display:block;font-family:var(--font-d);font-size:13px}
+.day.today{border-color:var(--fg)}
+.day.done{background:var(--muscle);border-color:var(--muscle);color:#fff}
+.day.missed{background:var(--soft);color:var(--muted)}
+.sessions{display:flex;flex-direction:column;gap:10px}
+.sess{display:grid;grid-template-columns:70px 1fr auto;gap:12px;align-items:start;padding:12px 0;border-bottom:1px solid var(--line)}
+.sess:last-child{border:0}
+.sess .d{font:700 14px var(--font-d)}
+.sess .ex{color:var(--muted);font-size:13px;white-space:pre-line;overflow-wrap:anywhere}
+.sess .nm{font-weight:600}
+.stat{font:700 28px var(--font-d)}
+.hint{font-size:13px;color:var(--muted)}
+.err{color:var(--bad);font-size:13px}
+@media (max-width:480px){.sess{grid-template-columns:1fr}.day b{font-size:12px}}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+
+<div class="wrap">
+<header><h1>Rep Ledger</h1><span class="sub" id="status">Loading…</span></header>
+<nav role="tablist" aria-label="Sections">
+  <button role="tab" aria-selected="true" data-tab="progress">Progress</button>
+  <button role="tab" aria-selected="false" data-tab="log">Log weigh-in</button>
+  <button role="tab" aria-selected="false" data-tab="train">Training</button>
+</nav>
+
+<section class="panel" id="progress">
+  <div class="banner" id="demoBanner" hidden>Showing example data so you can see the layout. Your first saved weigh-in replaces it.</div>
+  <div class="card verdicts" id="verdicts"></div>
+  <div class="card">
+    <div class="seg" id="metricSeg" role="group" aria-label="Metric">
+      <button data-m="weight" aria-pressed="true">Weight</button>
+      <button data-m="muscle" aria-pressed="false">Skeletal muscle</button>
+      <button data-m="fat" aria-pressed="false">Body fat</button>
+    </div>
+    <div class="seg" id="rangeSeg" role="group" aria-label="Range">
+      <button data-r="30" aria-pressed="false">30 days</button>
+      <button data-r="90" aria-pressed="true">90 days</button>
+      <button data-r="0" aria-pressed="false">All</button>
+    </div>
+    <div id="chart"></div>
+    <p class="hint" id="chartNote"></p>
+  </div>
+  <div class="card scroll"><h3 style="margin-bottom:8px">Weigh-ins</h3><table id="tbl"></table></div>
+</section>
+
+<section class="panel" id="log" hidden>
+  <div class="card">
+    <h3>Add from a scale photo</h3>
+    <p class="hint">Take a clear photo of the scale display. Claude reads the numbers; you confirm before saving.</p>
+    <label class="drop" for="photo" id="dropLabel"><span id="dropText">Choose or drop a photo</span><input id="photo" type="file" accept="image/*" hidden></label>
+    <div class="row" style="margin-top:10px"><span id="readMsg" class="hint"></span></div>
+  </div>
+  <form class="card" id="entryForm">
+    <h3 style="margin-bottom:12px">Confirm values</h3>
+    <div class="grid">
+      <label>Date<input id="fDate" type="date" required></label>
+      <label>Weight (kg)<input id="fW" type="number" step="0.01" min="20" max="400" required></label>
+      <label>Skeletal muscle (kg)<input id="fM" type="number" step="0.01" min="5" max="150"></label>
+      <label>Body fat (%)<input id="fF" type="number" step="0.1" min="2" max="70"></label>
+    </div>
+    <div class="row" style="margin-top:14px"><button class="btn" id="saveBtn" type="submit">Save weigh-in</button><span id="saveMsg" class="hint"></span></div>
+  </form>
+  <div class="card">
+    <h3>Your data</h3>
+    <p class="hint">Export a full backup (weigh-ins, check-ins and routine) or a weigh-in CSV for a spreadsheet. Import accepts a backup file or a CSV with columns date, weight, muscle, fat.</p>
+    <div class="row" style="margin-top:10px">
+      <button class="btn ghost" id="expJson" type="button">Export backup (JSON)</button>
+      <button class="btn ghost" id="expCsv" type="button">Export weigh-ins (CSV)</button>
+      <label class="btn" for="impFile" style="text-transform:none;letter-spacing:0;font-size:14px;flex-direction:row;color:var(--accent-fg)">Import file<input id="impFile" type="file" accept=".json,.csv,.txt,application/json,text/csv" hidden></label>
+    </div>
+    <label style="flex-direction:row;align-items:center;gap:8px;text-transform:none;letter-spacing:0;font-size:13px;margin-top:10px"><input id="impRoutine" type="checkbox" style="width:auto"> Replace my gym routine with the one in a backup file</label>
+    <p class="hint" id="dataMsg" role="status"></p>
+  </div>
+</section>
+
+<section class="panel" id="train" hidden>
+  <div class="card">
+    <div class="row" style="justify-content:space-between"><h3>This week</h3><span class="hint" id="adh"></span></div>
+    <div class="week" id="week" style="margin-top:12px"></div>
+    <div class="row" style="margin-top:14px">
+      <div><div class="stat" id="streak">0</div><div class="hint">week streak days</div></div>
+      <div style="flex:1"></div>
+      <div style="flex:1;min-width:200px"><label>Session note<input id="cNote" placeholder="e.g. new squat PR 80 kg"></label></div>
+      <button class="btn" id="checkBtn">Check in today</button>
+    </div>
+    <p class="hint" id="checkMsg"></p>
+  </div>
+  <div class="card">
+    <div class="row" style="justify-content:space-between"><h3>Gym routine</h3><button class="btn ghost" id="editRoutine">Edit</button></div>
+    <div class="sessions" id="routine"></div>
+  </div>
+  <div class="card scroll"><h3 style="margin-bottom:8px">Recent check-ins</h3><table id="ctbl"></table></div>
+</section>
+</div>
+
+<script>
+(function(){
+const $=id=>document.getElementById(id);
+const DAYS=['Mon','Tue','Wed','Thu','Fri','Sat','Sun'];
+const DEFAULT_ROUTINE=[
+ {day:0,name:'Push',ex:'Bench press 4x6\nOverhead press 3x8\nTriceps pushdown 3x12'},
+ {day:1,name:'Pull',ex:'Deadlift 3x5\nBarbell row 4x8\nLat pulldown 3x10'},
+ {day:2,name:'Rest',ex:''},
+ {day:3,name:'Legs',ex:'Squat 4x6\nRomanian deadlift 3x8\nLeg press 3x12'},
+ {day:4,name:'Upper',ex:'Incline press 3x8\nPull-up 3xAMRAP\nLateral raise 3x15'},
+ {day:5,name:'Zone 2 cardio',ex:'40 min incline walk'},
+ {day:6,name:'Rest',ex:''}];
+const pad=n=>String(n).padStart(2,'0');
+const ymd=d=>d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());
+const today=()=>ymd(new Date());
+const parse=s=>{const[a,b,c]=s.split('-').map(Number);return new Date(a,b-1,c)};
+const dow=d=>(d.getDay()+6)%7;
+const fmt=(v,n=1)=>v==null||isNaN(v)?'–':(+v).toFixed(n);
+const shortDate=s=>parse(s).toLocaleDateString(undefined,{day:'numeric',month:'short'});
+
+let entries=[],checkins=[],routine=DEFAULT_ROUTINE,demo=false,metric='weight',range=90,col=null,uid=null,editing=false;
+
+function demoData(){
+  const out=[],start=new Date();start.setDate(start.getDate()-84);
+  for(let i=0;i<=12;i++){const d=new Date(start);d.setDate(d.getDate()+i*7);
+    out.push({date:ymd(d),weight:+(86.4-i*0.42+Math.sin(i)*0.3).toFixed(1),muscle:+(36.1+i*0.07+Math.cos(i)*0.1).toFixed(1),fat:+(26.5-i*0.38+Math.sin(i*2)*0.2).toFixed(1)});}
+  return out;
+}
+function demoCheckins(){
+  const out=[],t=new Date();
+  for(let i=1;i<=9;i++){const d=new Date(t);d.setDate(d.getDate()-i);const w=dow(d);
+    if([2,6].includes(w))continue;out.push({date:ymd(d),session:routine[w].name,note:''});}
+  return out;
+}
+const shown=()=>demo?demoData():entries.slice().sort((a,b)=>a.date<b.date?-1:1);
+const shownCheck=()=>demo&&!checkins.length?demoCheckins():checkins;
+
+/* ---- analysis ---- */
+function slopePerWeek(pts){ // pts: [{t(days), v}]
+  if(pts.length<2)return null;
+  const span=pts[pts.length-1].t-pts[0].t; if(span<5)return null;
+  const n=pts.length,mx=pts.reduce((a,p)=>a+p.t,0)/n,my=pts.reduce((a,p)=>a+p.v,0)/n;
+  let nu=0,de=0;pts.forEach(p=>{nu+=(p.t-mx)*(p.v-my);de+=(p.t-mx)**2});
+  return de?nu/de*7:null;
+}
+function series(key,days){
+  const all=shown().filter(e=>e[key]!=null&&!isNaN(e[key]));
+  const cut=days?new Date(Date.now()-days*864e5):null;
+  const list=cut?all.filter(e=>parse(e.date)>=cut):all;
+  return list.map(e=>({date:e.date,t:parse(e.date).getTime()/864e5,v:+e[key]}));
+}
+function verdict(key,goodDir,thr,unit,label){
+  const s=series(key,28), sl=slopePerWeek(s), last=series(key,0).slice(-1)[0];
+  const big=last?fmt(last.v,1)+unit:'–';
+  if(sl==null)return {lab:label,big,note:'Need 2+ weigh-ins over 5+ days',cls:'flat'};
+  const a=Math.abs(sl);
+  if(a<thr)return {lab:label,big,note:'Holding steady ('+(sl>=0?'+':'−')+fmt(a,2)+unit+'/wk)',cls:'flat'};
+  const up=sl>0,good=(goodDir>0)===up;
+  return {lab:label,big,note:(up?'▲ Gaining ':'▼ Losing ')+fmt(a,2)+unit+'/wk',cls:good?'good':'warn'};
+}
+function renderVerdicts(){
+  const v=[verdict('weight',-1,0.1,' kg','Weight · last 4 wks'),verdict('muscle',1,0.04,' kg','Skeletal muscle'),verdict('fat',-1,0.1,'%','Body fat')];
+  $('verdicts').innerHTML=v.map(x=>'<div class="v"><span class="lab">'+x.lab+'</span><span class="big">'+x.big+'</span><span class="note '+x.cls+'">'+x.note+'</span></div>').join('');
+}
+
+/* ---- chart ---- */
+const META={weight:{c:'var(--weight)',u:'kg',l:'Weight'},muscle:{c:'var(--muscle)',u:'kg',l:'Skeletal muscle'},fat:{c:'var(--fat)',u:'%',l:'Body fat'}};
+function renderChart(){
+  const s=series(metric,range),m=META[metric],W=640,H=260,L=44,R=16,T=14,B=28;
+  if(s.length<2){$('chart').innerHTML='<p class="hint" style="padding:40px 0;text-align:center">Add at least two weigh-ins with '+m.l.toLowerCase()+' to see the trend.</p>';$('chartNote').textContent='';return}
+  let lo=Math.min(...s.map(p=>p.v)),hi=Math.max(...s.map(p=>p.v));
+  const padv=Math.max((hi-lo)*.2,.3);lo=Math.floor((lo-padv)*2)/2;hi=Math.ceil((hi+padv)*2)/2;
+  const t0=s[0].t,t1=s[s.length-1].t,X=t=>L+(t1===t0?0:(t-t0)/(t1-t0))*(W-L-R),Y=v=>T+(1-(v-lo)/(hi-lo))*(H-T-B);
+  let g='';
+  for(let i=0;i<=4;i++){const v=lo+(hi-lo)*i/4,y=Y(v);g+='<line x1="'+L+'" x2="'+(W-R)+'" y1="'+y+'" y2="'+y+'" stroke="var(--line)" stroke-width="1"/><text x="'+(L-6)+'" y="'+(y+4)+'" text-anchor="end">'+fmt(v,1)+'</text>'}
+  [0,.5,1].forEach(f=>{const t=t0+(t1-t0)*f,d=new Date(t*864e5),x=X(t);d.setHours(12);
+    g+='<text x="'+x+'" y="'+(H-8)+'" text-anchor="'+(f===0?'start':f===1?'end':'middle')+'">'+shortDate(ymd(new Date(Math.round(t)*864e5+12*36e5)))+'</text>'});
+  const path=s.map((p,i)=>(i?'L':'M')+X(p.t).toFixed(1)+' '+Y(p.v).toFixed(1)).join('');
+  const area=path+'L'+X(t1)+' '+(H-B)+'L'+X(t0)+' '+(H-B)+'Z';
+  // trend line (regression over the visible range)
+  const n=s.length,mx=s.reduce((a,p)=>a+p.t,0)/n,my=s.reduce((a,p)=>a+p.v,0)/n;
+  let nu=0,de=0;s.forEach(p=>{nu+=(p.t-mx)*(p.v-my);de+=(p.t-mx)**2});const k=de?nu/de:0,b=my-k*mx;
+  const ty=t=>Math.min(hi,Math.max(lo,b+k*t));
+  const trend='<line x1="'+X(t0)+'" y1="'+Y(ty(t0))+'" x2="'+X(t1)+'" y2="'+Y(ty(t1))+'" stroke="'+m.c+'" stroke-width="1.5" stroke-dasharray="5 4" opacity=".7"/>';
+  const dots=s.map(p=>'<circle cx="'+X(p.t)+'" cy="'+Y(p.v)+'" r="3" fill="var(--surface)" stroke="'+m.c+'" stroke-width="2"><title>'+shortDate(p.date)+': '+fmt(p.v,1)+' '+m.u+'</title></circle>').join('');
+  const e=s[s.length-1];
+  $('chart').innerHTML='<svg viewBox="0 0 '+W+' '+H+'" role="img" aria-label="'+m.l+' over time">'+g+'<path d="'+area+'" fill="'+m.c+'" opacity=".1"/><path d="'+path+'" fill="none" stroke="'+m.c+'" stroke-width="2.5" stroke-linejoin="round"/>'+trend+dots+'<circle cx="'+X(e.t)+'" cy="'+Y(e.v)+'" r="6" fill="'+m.c+'"/></svg>';
+  $('chartNote').textContent='Dashed line is the straight-line trend through the points shown. Latest: '+fmt(e.v,1)+' '+m.u+' on '+shortDate(e.date)+'.';
+}
+function renderTable(){
+  const rows=shown().slice().reverse();
+  $('tbl').innerHTML='<tr><th>Date</th><th>Weight</th><th>Muscle</th><th>Fat</th><th></th></tr>'+(rows.length?rows.map(e=>'<tr><td>'+shortDate(e.date)+'</td><td>'+fmt(e.weight)+' kg</td><td>'+fmt(e.muscle)+' kg</td><td>'+fmt(e.fat)+'%</td><td>'+(demo?'':'<button class="btn ghost" data-del="'+e.id+'" style="padding:4px 10px;font-size:12px">Delete</button>')+'</td></tr>').join(''):'<tr><td colspan="5" class="hint">No weigh-ins yet. Use Log weigh-in to add the first one.</td></tr>');
+}
+
+/* ---- training ---- */
+function weekDates(){const t=new Date();t.setHours(12);const m=new Date(t);m.setDate(t.getDate()-dow(t));return DAYS.map((_,i)=>{const d=new Date(m);d.setDate(m.getDate()+i);return ymd(d)})}
+function renderTrain(){
+  const cs=shownCheck(),done=new Set(cs.map(c=>c.date)),wd=weekDates(),td=today();
+  $('week').innerHTML=wd.map((d,i)=>{const r=routine.find(x=>x.day===i)||{name:'Rest'},rest=/rest/i.test(r.name),isDone=done.has(d),past=d<td;
+    return '<div class="day '+(isDone?'done':(past&&!rest?'missed':''))+(d===td?' today':'')+'"><b>'+DAYS[i]+'</b>'+escapeH(r.name)+'<br>'+(isDone?'✓':(rest?'–':(past?'missed':'')))+'</div>'}).join('');
+  const planned=wd.filter((d,i)=>d<=td&&!/rest/i.test((routine.find(x=>x.day===i)||{}).name||'')).length;
+  const did=wd.filter(d=>d<=td&&done.has(d)).length;
+  $('adh').textContent=did+' of '+planned+' planned sessions done so far';
+  // streak: consecutive days back from today/yesterday where each non-rest day was checked in
+  let streak=0,d=new Date();d.setHours(12);
+  for(let i=0;i<120;i++){const k=ymd(d),r=routine.find(x=>x.day===dow(d))||{name:'Rest'},rest=/rest/i.test(r.name);
+    if(done.has(k))streak++;else if(!rest&&k!==td)break;d.setDate(d.getDate()-1)}
+  $('streak').textContent=streak;
+  $('checkBtn').disabled=done.has(td)||demo&&false;
+  $('checkBtn').textContent=done.has(td)?'Checked in today ✓':'Check in today';
+  $('routine').innerHTML=editing?routineEditor():routine.slice().sort((a,b)=>a.day-b.day).map(r=>'<div class="sess"><span class="d">'+DAYS[r.day]+'</span><div><div class="nm">'+escapeH(r.name)+'</div><div class="ex">'+escapeH(r.ex||'Recovery')+'</div></div></div>').join('');
+  $('editRoutine').textContent=editing?'Save routine':'Edit';
+  const rows=cs.slice().sort((a,b)=>a.date<b.date?1:-1).slice(0,10);
+  $('ctbl').innerHTML='<tr><th>Date</th><th>Session</th><th>Note</th></tr>'+(rows.length?rows.map(c=>'<tr><td>'+shortDate(c.date)+'</td><td>'+escapeH(c.session||'')+'</td><td>'+escapeH(c.note||'')+'</td></tr>').join(''):'<tr><td colspan="3" class="hint">No sessions checked in yet.</td></tr>');
+}
+function routineEditor(){return routine.slice().sort((a,b)=>a.day-b.day).map(r=>'<div class="sess"><span class="d">'+DAYS[r.day]+'</span><div style="display:flex;flex-direction:column;gap:6px;min-width:0"><input id="rn'+r.day+'" aria-label="'+DAYS[r.day]+' session name" value="'+escapeA(r.name)+'"><textarea id="rx'+r.day+'" rows="3" aria-label="'+DAYS[r.day]+' exercises">'+escapeH(r.ex||'')+'</textarea></div></div>').join('')}
+function escapeH(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+const escapeA=escapeH;
+
+function renderAll(){
+  $('demoBanner').hidden=!demo;renderVerdicts();renderChart();renderTable();renderTrain();
+}
+
+/* ---- tabs ---- */
+document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>{
+  document.querySelectorAll('nav button').forEach(x=>x.setAttribute('aria-selected',x===b));
+  ['progress','log','train'].forEach(id=>$(id).hidden=id!==b.dataset.tab);
+  try{history.replaceState(null,'','#'+b.dataset.tab)}catch(e){}
+});
+document.querySelectorAll('#metricSeg button').forEach(b=>b.onclick=()=>{metric=b.dataset.m;document.querySelectorAll('#metricSeg button').forEach(x=>x.setAttribute('aria-pressed',x===b));renderChart()});
+document.querySelectorAll('#rangeSeg button').forEach(b=>b.onclick=()=>{range=+b.dataset.r;document.querySelectorAll('#rangeSeg button').forEach(x=>x.setAttribute('aria-pressed',x===b));renderChart()});
+
+/* ---- logging ---- */
+$('fDate').value=today();
+let sample=null;
+$('photo').onchange=async e=>{
+  const f=e.target.files[0];if(!f)return;
+  $('dropText').textContent=f.name;
+  const old=$('dropLabel').querySelector('img');if(old)old.remove();
+  const img=document.createElement('img');img.alt='Scale photo preview';img.src=URL.createObjectURL(f);$('dropLabel').appendChild(img);
+  if(!sample){$('readMsg').textContent='Photo reading is not available here. Type the values below.';return}
+  try{
+    const lim=await sample.limits();
+    if(!lim.images){$('readMsg').textContent='Photo reading is not available here. Type the values below.';return}
+    $('readMsg').textContent='Reading the display…';
+    const r=await sample.json('This photo shows a body-composition scale display. Extract the numbers shown. Return only JSON: {"weight_kg":number|null,"skeletal_muscle_kg":number|null,"body_fat_percent":number|null}. Convert pounds to kg if the unit shown is lb. Use null for anything you cannot read clearly. If skeletal muscle is shown only as a percentage, convert using weight.',{images:[f],modelTier:'quick',cache:false});
+    if(r.weight_kg!=null)$('fW').value=(+r.weight_kg).toFixed(2);
+    if(r.skeletal_muscle_kg!=null)$('fM').value=(+r.skeletal_muscle_kg).toFixed(2);
+    if(r.body_fat_percent!=null)$('fF').value=(+r.body_fat_percent).toFixed(1);
+    $('readMsg').textContent='Check the values below against the photo, then save.';
+  }catch(err){$('readMsg').textContent=(err&&err.code==='not_granted')?'Photo reading was declined. Type the values below.':'Could not read the photo. Type the values below.'}
+};
+$('entryForm').onsubmit=async e=>{
+  e.preventDefault();
+  if(!col){$('saveMsg').textContent='Sign in to save weigh-ins.';return}
+  const w=parseFloat($('fW').value);if(!(w>0))return;
+  const id='m_'+$('fDate').value+'_'+Date.now().toString(36);
+  const doc={type:'m',id,date:$('fDate').value,weight:w,muscle:parseFloat($('fM').value)||null,fat:parseFloat($('fF').value)||null};
+  $('saveBtn').disabled=true;
+  try{await col.doc(id).set(doc);$('saveMsg').textContent='Saved.';$('fW').value=$('fM').value=$('fF').value='';$('photo').value='';
+    const im=$('dropLabel').querySelector('img');if(im)im.remove();$('dropText').textContent='Choose or drop a photo';$('readMsg').textContent='';
+    document.querySelector('[data-tab=progress]').click()}
+  catch(err){$('saveMsg').textContent='Could not save. Try again.'}
+  $('saveBtn').disabled=false;
+};
+document.addEventListener('click',async e=>{
+  const id=e.target.dataset&&e.target.dataset.del;if(id&&col){try{await col.doc(id).delete()}catch(x){}}
+});
+
+/* ---- export / import ---- */
+const csvCell=v=>{v=v==null?'':String(v);return /[",\n;]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v};
+async function saveFile(filename,data){
+  try{
+    const dl=await claude.use('downloads');
+    if(!dl){$('dataMsg').textContent='Downloads are not available in this view.';return}
+    await dl.save({filename,data});$('dataMsg').textContent='Export ready.';
+  }catch(err){$('dataMsg').textContent='The file was not saved.'}
+}
+function needReal(){if(demo||!entries.length&&!checkins.length){$('dataMsg').textContent='Nothing to export yet. Save a weigh-in or check-in first.';return false}return true}
+$('expJson').onclick=()=>{
+  if(!needReal())return;
+  const out={app:'rep-ledger',version:1,exported:new Date().toISOString(),
+    weighIns:entries.slice().sort((a,b)=>a.date<b.date?-1:1).map(e=>({date:e.date,weight:e.weight,muscle:e.muscle,fat:e.fat})),
+    checkins:checkins.slice().sort((a,b)=>a.date<b.date?-1:1).map(c=>({date:c.date,session:c.session||'',note:c.note||''})),
+    routine:routine.map(r=>({day:r.day,name:r.name,ex:r.ex||''}))};
+  saveFile('rep-ledger-backup-'+today()+'.json',JSON.stringify(out,null,2));
+};
+$('expCsv').onclick=()=>{
+  if(!needReal())return;
+  const rows=['date,weight_kg,skeletal_muscle_kg,body_fat_pct'].concat(entries.slice().sort((a,b)=>a.date<b.date?-1:1).map(e=>[e.date,e.weight,e.muscle,e.fat].map(csvCell).join(',')));
+  saveFile('rep-ledger-weigh-ins-'+today()+'.csv',rows.join('\n')+'\n');
+};
+function splitCsv(line,sep){const out=[];let cur='',q=false;for(let i=0;i<line.length;i++){const ch=line[i];
+  if(q){if(ch==='"'&&line[i+1]==='"'){cur+='"';i++}else if(ch==='"')q=false;else cur+=ch}
+  else if(ch==='"')q=true;else if(ch===sep){out.push(cur);cur=''}else cur+=ch}
+  out.push(cur);return out.map(s=>s.trim())}
+function parseCsvWeighIns(text){
+  const lines=text.replace(/^﻿/,'').split(/\r?\n/).filter(l=>l.trim());
+  if(!lines.length)return[];
+  const sep=[',',';','\t'].map(s=>[s,lines[0].split(s).length]).sort((a,b)=>b[1]-a[1])[0][0];
+  let head=splitCsv(lines[0],sep).map(h=>h.toLowerCase()),start=0,ix={date:0,weight:1,muscle:2,fat:3};
+  if(/date|weight/.test(head.join(' '))){start=1;head.forEach((h,i)=>{if(/date/.test(h))ix.date=i;else if(/muscle|smm/.test(h))ix.muscle=i;else if(/fat/.test(h))ix.fat=i;else if(/weight|kg/.test(h))ix.weight=i})}
+  return lines.slice(start).map(l=>{const c=splitCsv(l,sep);return{date:c[ix.date],weight:c[ix.weight],muscle:c[ix.muscle],fat:c[ix.fat]}});
+}
+const numOrNull=(v,lo,hi)=>{const n=parseFloat(v);return isFinite(n)&&n>=lo&&n<=hi?n:null};
+const validDate=s=>/^\d{4}-\d{2}-\d{2}$/.test(s||'')&&ymd(parse(s))===s;
+$('impFile').onchange=async ev=>{
+  const f=ev.target.files[0];ev.target.value='';if(!f)return;
+  const msg=$('dataMsg');
+  if(!col){msg.textContent='Sign in to import data.';return}
+  if(f.size>2e6){msg.textContent='That file is too large to import (limit 2 MB).';return}
+  let text;try{text=await f.text()}catch(x){msg.textContent='Could not read that file.';return}
+  let wi=[],ci=[],rt=null;
+  try{
+    if(text.trim().startsWith('{')){const j=JSON.parse(text);
+      if(!Array.isArray(j.weighIns)&&!Array.isArray(j.checkins)){msg.textContent='This JSON is not a Rep Ledger backup.';return}
+      wi=Array.isArray(j.weighIns)?j.weighIns:[];ci=Array.isArray(j.checkins)?j.checkins:[];
+      if(Array.isArray(j.routine)&&j.routine.length)rt=j.routine;
+    }else wi=parseCsvWeighIns(text);
+  }catch(x){msg.textContent='Could not parse that file.';return}
+  if(wi.length+ci.length>1000){msg.textContent='Too many rows (limit 1000 per import).';return}
+  const have=new Set(entries.map(e=>e.date+'|'+e.weight)),haveC=new Set(checkins.map(c=>c.date));
+  const jobs=[];let skipped=0,dupes=0;
+  wi.forEach(r=>{const w=numOrNull(r.weight,20,400);
+    if(!validDate(r.date)||w==null){skipped++;return}
+    const k=r.date+'|'+w;if(have.has(k)){dupes++;return}have.add(k);
+    const id='m_'+r.date+'_'+Math.random().toString(36).slice(2,7);
+    jobs.push([id,{type:'m',id,date:r.date,weight:w,muscle:numOrNull(r.muscle,5,150),fat:numOrNull(r.fat,2,70)}])});
+  ci.forEach(r=>{if(!validDate(r.date)){skipped++;return}
+    if(haveC.has(r.date)){dupes++;return}haveC.add(r.date);
+    jobs.push(['c_'+r.date,{type:'c',date:r.date,session:String(r.session||'').slice(0,60),note:String(r.note||'').slice(0,200)}])});
+  let newRoutine=null;
+  if(rt&&$('impRoutine').checked){
+    const ok=rt.filter(r=>Number.isInteger(r.day)&&r.day>=0&&r.day<=6&&typeof r.name==='string');
+    if(ok.length===7){newRoutine=ok.map(r=>({day:r.day,name:r.name.slice(0,40)||'Rest',ex:String(r.ex||'').slice(0,600)}));jobs.push(['routine',{type:'r',days:newRoutine}])}
+  }
+  if(!jobs.length){msg.textContent='Nothing new to import. '+dupes+' duplicate'+(dupes===1?'':'s')+', '+skipped+' skipped.';return}
+  let done=0;
+  try{
+    for(const [id,doc] of jobs){await col.doc(id).set(doc);done++;if(done%10===0)msg.textContent='Importing '+done+' of '+jobs.length+'…'}
+    msg.textContent='Imported '+done+' item'+(done===1?'':'s')+'. Skipped '+dupes+' duplicate'+(dupes===1?'':'s')+' and '+skipped+' invalid row'+(skipped===1?'':'s')+'.';
+  }catch(x){msg.textContent='Import stopped after '+done+' of '+jobs.length+'. Importing the same file again skips what was already saved.'}
+};
+
+/* ---- training actions ---- */
+$('checkBtn').onclick=async()=>{
+  if(!col){$('checkMsg').textContent='Sign in to check in.';return}
+  const td=today(),r=routine.find(x=>x.day===dow(new Date()))||{name:''};
+  try{await col.doc('c_'+td).set({type:'c',date:td,session:r.name,note:$('cNote').value.trim()});$('cNote').value='';$('checkMsg').textContent='Checked in. Nice work.'}
+  catch(x){$('checkMsg').textContent='Could not save the check-in. Try again.'}
+};
+$('editRoutine').onclick=async()=>{
+  if(!editing){editing=true;renderTrain();return}
+  routine=routine.map(r=>({day:r.day,name:$('rn'+r.day).value.trim()||'Rest',ex:$('rx'+r.day).value.trim()}));
+  editing=false;renderTrain();
+  if(col){try{await col.doc('routine').set({type:'r',days:routine})}catch(x){}}
+};
+
+/* ---- data ---- */
+function applySnap(snap){
+  const ms=[],cs=[];let rt=null;
+  snap.docs.forEach(d=>{const x=d.data();if(x.type==='m')ms.push(x);else if(x.type==='c')cs.push(x);else if(x.type==='r')rt=x.days});
+  entries=ms;checkins=cs;if(rt&&!editing)routine=rt;
+  demo=!ms.length;$('status').textContent=demo?'Example data':ms.length+' weigh-ins';renderAll();
+}
+async function boot(){
+  demo=true;renderAll();
+  const h=(location.hash||'').slice(1);if(['log','train'].includes(h))document.querySelector('[data-tab='+h+']').click();
+  try{sample=await claude.use('sample')}catch(e){}
+  try{
+    const user=await claude.use('user'),db=await claude.use('db');
+    if(!user||!db){$('status').textContent='Example data (sign in to save)';return}
+    uid=await user.id();col=db.collection('data/users/'+uid);
+    const timer=setTimeout(()=>{$('status').textContent='Example data'},10000);
+    col.onSnapshot(s=>{clearTimeout(timer);applySnap(s)},()=>{clearTimeout(timer);$('status').textContent='Could not load saved data'});
+  }catch(e){$('status').textContent='Example data'}
+}
+boot();
+})();
+</script>
+
+</body></html>
