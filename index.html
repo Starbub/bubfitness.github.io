@@ -117,7 +117,7 @@ th{font-size:12px;text-transform:uppercase;letter-spacing:.06em;color:var(--mute
 <section class="panel" id="log" hidden>
   <div class="card">
     <h3>Add a weigh-in</h3>
-    <p class="hint">Attach a photo of the scale display to keep it beside you while you type the numbers below. The photo stays on your device and is not saved.</p>
+    <p class="hint">Attach a photo of the scale display and the numbers are read on your device. The photo is not saved or uploaded. You can always type or fix the values below.</p>
     <label class="drop" for="photo" id="dropLabel"><span id="dropText">Choose a photo</span><input id="photo" type="file" accept="image/*" hidden></label>
     <div class="row" style="margin-top:10px"><span id="readMsg" class="hint"></span></div>
   </div>
@@ -303,8 +303,54 @@ $('photo').onchange=async e=>{
   $('dropText').textContent=f.name;
   const old=$('dropLabel').querySelector('img');if(old)old.remove();
   const img=document.createElement('img');img.alt='Scale photo preview';img.src=URL.createObjectURL(f);$('dropLabel').appendChild(img);
-  $('readMsg').textContent='Type the values shown in the photo, then save.';
+  readPhoto(f);
 };
+let ocrBusy=false;
+function loadTesseract(){
+  if(window.Tesseract)return Promise.resolve();
+  return new Promise((res,rej)=>{const sc=document.createElement('script');
+    sc.src='https://cdnjs.cloudflare.com/ajax/libs/tesseract.js/5.1.1/tesseract.min.js';
+    sc.onload=res;sc.onerror=()=>rej(new Error('load'));document.head.appendChild(sc)});
+}
+async function prepImage(f){
+  const bmp=await createImageBitmap(f);const k=Math.min(2,1800/Math.max(bmp.width,bmp.height));
+  const c=document.createElement('canvas');c.width=Math.round(bmp.width*k);c.height=Math.round(bmp.height*k);
+  const x=c.getContext('2d');x.filter='grayscale(1) contrast(1.4)';x.drawImage(bmp,0,0,c.width,c.height);return c;
+}
+function parseScaleText(t){
+  const out={},nums=[];const re=/(\d{1,3}[.,]\d{1,2})\s*(kg|lbs?|%)?/gi;let m;
+  while((m=re.exec(t))){let v=parseFloat(m[1].replace(',','.'));const u=(m[2]||'').toLowerCase();
+    const ctx=t.slice(Math.max(0,m.index-28),m.index+m[0].length+28).toLowerCase();
+    if(u.startsWith('lb'))v=v*0.45359237;nums.push({v,u,ctx})}
+  for(const n of nums){
+    if(out.fat==null&&/fat|bf/.test(n.ctx)&&n.v>=2&&n.v<=70&&n.u!=='kg')out.fat=n.v;
+    else if(out.muscle==null&&/muscle|smm/.test(n.ctx)&&n.v>=5&&n.v<=150&&n.u!=='%')out.muscle=n.v;
+    else if(out.weight==null&&/weight|wt/.test(n.ctx)&&n.v>=20&&n.v<=400&&n.u!=='%')out.weight=n.v}
+  const used=new Set(Object.values(out).map(v=>v.toFixed(2)));
+  if(out.fat==null){const p=nums.find(n=>n.u==='%'&&n.v>=2&&n.v<=70&&!used.has(n.v.toFixed(2)));if(p)out.fat=p.v}
+  const kg=nums.filter(n=>n.u!=='%'&&!used.has(n.v.toFixed(2))&&n.v>=5&&n.v<=400).sort((a,b)=>b.v-a.v);
+  if(out.weight==null&&kg.length){out.weight=kg[0].v;kg.shift()}
+  if(out.muscle==null&&out.weight!=null){const q=kg.find(n=>n.v<out.weight*0.7&&n.v>=5);if(q)out.muscle=q.v}
+  return out;
+}
+async function readPhoto(f){
+  const msg=$('readMsg');
+  if(ocrBusy)return;ocrBusy=true;
+  try{
+    msg.textContent='Loading the text reader (first time only, a few MB)\u2026';
+    await loadTesseract();
+    const canvas=await prepImage(f);
+    msg.textContent='Reading the display\u2026';
+    const r=await Tesseract.recognize(canvas,'eng');
+    const v=parseScaleText(r.data.text||'');
+    let got=0;
+    if(v.weight!=null){$('fW').value=v.weight.toFixed(2);got++}
+    if(v.muscle!=null){$('fM').value=v.muscle.toFixed(2);got++}
+    if(v.fat!=null){$('fF').value=v.fat.toFixed(1);got++}
+    msg.textContent=got?'Filled '+got+' value'+(got===1?'':'s')+'. This reader is often wrong on scale displays, so check each number against the photo.':'Could not find numbers in this photo. Type the values shown, then save.';
+  }catch(err){msg.textContent='The text reader could not run. Type the values shown in the photo, then save.'}
+  ocrBusy=false;
+}
 $('entryForm').onsubmit=async e=>{
   e.preventDefault();
   if(!col){$('saveMsg').textContent='Sign in to save weigh-ins.';return}
