@@ -1,4 +1,8 @@
-<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="description" content="Track weight, skeletal muscle and body fat from your scale, and check in gym sessions.">
 <title>Rep Ledger</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;700&display=swap">
@@ -19,6 +23,9 @@
   --weight:#6ea0ff; --muscle:#46c791; --fat:#ff8a5c; --accent:#e8edf2; --accent-fg:#0f161d;
   --good:#46c791; --warn:#e3b04b; --bad:#ff8a5c; --soft:#222f3b; color-scheme:dark}
 *{box-sizing:border-box}
+[hidden]{display:none!important}
+img{max-width:100%}
+body{margin:0}
 body{background:var(--bg);color:var(--fg);font:15px/1.5 var(--font-b);
   padding-block:0 48px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
 .wrap{max-width:760px;margin:0 auto}
@@ -78,7 +85,7 @@ th{font-size:12px;text-transform:uppercase;letter-spacing:.06em;color:var(--mute
 @media (max-width:480px){.sess{grid-template-columns:1fr}.day b{font-size:12px}}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
-
+</head><body>
 <div class="wrap">
 <header><h1>Rep Ledger</h1><span class="sub" id="status">Loading…</span></header>
 <nav role="tablist" aria-label="Sections">
@@ -109,9 +116,9 @@ th{font-size:12px;text-transform:uppercase;letter-spacing:.06em;color:var(--mute
 
 <section class="panel" id="log" hidden>
   <div class="card">
-    <h3>Add from a scale photo</h3>
-    <p class="hint">Take a clear photo of the scale display. Claude reads the numbers; you confirm before saving.</p>
-    <label class="drop" for="photo" id="dropLabel"><span id="dropText">Choose or drop a photo</span><input id="photo" type="file" accept="image/*" hidden></label>
+    <h3>Add a weigh-in</h3>
+    <p class="hint">Attach a photo of the scale display to keep it beside you while you type the numbers below. The photo stays on your device and is not saved.</p>
+    <label class="drop" for="photo" id="dropLabel"><span id="dropText">Choose a photo</span><input id="photo" type="file" accept="image/*" hidden></label>
     <div class="row" style="margin-top:10px"><span id="readMsg" class="hint"></span></div>
   </div>
   <form class="card" id="entryForm">
@@ -126,7 +133,7 @@ th{font-size:12px;text-transform:uppercase;letter-spacing:.06em;color:var(--mute
   </form>
   <div class="card">
     <h3>Your data</h3>
-    <p class="hint">Export a full backup (weigh-ins, check-ins and routine) or a weigh-in CSV for a spreadsheet. Import accepts a backup file or a CSV with columns date, weight, muscle, fat.</p>
+    <p class="hint">Your data is saved in this browser only. Export a backup now and then, and use it to move to another device. Export a full backup (weigh-ins, check-ins and routine) or a weigh-in CSV for a spreadsheet. Import accepts a backup file or a CSV with columns date, weight, muscle, fat.</p>
     <div class="row" style="margin-top:10px">
       <button class="btn ghost" id="expJson" type="button">Export backup (JSON)</button>
       <button class="btn ghost" id="expCsv" type="button">Export weigh-ins (CSV)</button>
@@ -291,23 +298,12 @@ document.querySelectorAll('#rangeSeg button').forEach(b=>b.onclick=()=>{range=+b
 
 /* ---- logging ---- */
 $('fDate').value=today();
-let sample=null;
 $('photo').onchange=async e=>{
   const f=e.target.files[0];if(!f)return;
   $('dropText').textContent=f.name;
   const old=$('dropLabel').querySelector('img');if(old)old.remove();
   const img=document.createElement('img');img.alt='Scale photo preview';img.src=URL.createObjectURL(f);$('dropLabel').appendChild(img);
-  if(!sample){$('readMsg').textContent='Photo reading is not available here. Type the values below.';return}
-  try{
-    const lim=await sample.limits();
-    if(!lim.images){$('readMsg').textContent='Photo reading is not available here. Type the values below.';return}
-    $('readMsg').textContent='Reading the display…';
-    const r=await sample.json('This photo shows a body-composition scale display. Extract the numbers shown. Return only JSON: {"weight_kg":number|null,"skeletal_muscle_kg":number|null,"body_fat_percent":number|null}. Convert pounds to kg if the unit shown is lb. Use null for anything you cannot read clearly. If skeletal muscle is shown only as a percentage, convert using weight.',{images:[f],modelTier:'quick',cache:false});
-    if(r.weight_kg!=null)$('fW').value=(+r.weight_kg).toFixed(2);
-    if(r.skeletal_muscle_kg!=null)$('fM').value=(+r.skeletal_muscle_kg).toFixed(2);
-    if(r.body_fat_percent!=null)$('fF').value=(+r.body_fat_percent).toFixed(1);
-    $('readMsg').textContent='Check the values below against the photo, then save.';
-  }catch(err){$('readMsg').textContent=(err&&err.code==='not_granted')?'Photo reading was declined. Type the values below.':'Could not read the photo. Type the values below.'}
+  $('readMsg').textContent='Type the values shown in the photo, then save.';
 };
 $('entryForm').onsubmit=async e=>{
   e.preventDefault();
@@ -317,7 +313,7 @@ $('entryForm').onsubmit=async e=>{
   const doc={type:'m',id,date:$('fDate').value,weight:w,muscle:parseFloat($('fM').value)||null,fat:parseFloat($('fF').value)||null};
   $('saveBtn').disabled=true;
   try{await col.doc(id).set(doc);$('saveMsg').textContent='Saved.';$('fW').value=$('fM').value=$('fF').value='';$('photo').value='';
-    const im=$('dropLabel').querySelector('img');if(im)im.remove();$('dropText').textContent='Choose or drop a photo';$('readMsg').textContent='';
+    const im=$('dropLabel').querySelector('img');if(im)im.remove();$('dropText').textContent='Choose a photo';$('readMsg').textContent='';
     document.querySelector('[data-tab=progress]').click()}
   catch(err){$('saveMsg').textContent='Could not save. Try again.'}
   $('saveBtn').disabled=false;
@@ -328,11 +324,11 @@ document.addEventListener('click',async e=>{
 
 /* ---- export / import ---- */
 const csvCell=v=>{v=v==null?'':String(v);return /[",\n;]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v};
-async function saveFile(filename,data){
+async function saveFile(filename,data,type){
   try{
-    const dl=await claude.use('downloads');
-    if(!dl){$('dataMsg').textContent='Downloads are not available in this view.';return}
-    await dl.save({filename,data});$('dataMsg').textContent='Export ready.';
+    const url=URL.createObjectURL(new Blob([data],{type}));
+    const a=document.createElement('a');a.href=url;a.download=filename;document.body.appendChild(a);a.click();a.remove();
+    setTimeout(()=>URL.revokeObjectURL(url),2000);$('dataMsg').textContent='Export ready.';
   }catch(err){$('dataMsg').textContent='The file was not saved.'}
 }
 function needReal(){if(demo||!entries.length&&!checkins.length){$('dataMsg').textContent='Nothing to export yet. Save a weigh-in or check-in first.';return false}return true}
@@ -342,12 +338,12 @@ $('expJson').onclick=()=>{
     weighIns:entries.slice().sort((a,b)=>a.date<b.date?-1:1).map(e=>({date:e.date,weight:e.weight,muscle:e.muscle,fat:e.fat})),
     checkins:checkins.slice().sort((a,b)=>a.date<b.date?-1:1).map(c=>({date:c.date,session:c.session||'',note:c.note||''})),
     routine:routine.map(r=>({day:r.day,name:r.name,ex:r.ex||''}))};
-  saveFile('rep-ledger-backup-'+today()+'.json',JSON.stringify(out,null,2));
+  saveFile('rep-ledger-backup-'+today()+'.json',JSON.stringify(out,null,2),'application/json');
 };
 $('expCsv').onclick=()=>{
   if(!needReal())return;
   const rows=['date,weight_kg,skeletal_muscle_kg,body_fat_pct'].concat(entries.slice().sort((a,b)=>a.date<b.date?-1:1).map(e=>[e.date,e.weight,e.muscle,e.fat].map(csvCell).join(',')));
-  saveFile('rep-ledger-weigh-ins-'+today()+'.csv',rows.join('\n')+'\n');
+  saveFile('rep-ledger-weigh-ins-'+today()+'.csv',rows.join('\n')+'\n','text/csv');
 };
 function splitCsv(line,sep){const out=[];let cur='',q=false;for(let i=0;i<line.length;i++){const ch=line[i];
   if(q){if(ch==='"'&&line[i+1]==='"'){cur+='"';i++}else if(ch==='"')q=false;else cur+=ch}
@@ -422,20 +418,20 @@ function applySnap(snap){
   entries=ms;checkins=cs;if(rt&&!editing)routine=rt;
   demo=!ms.length;$('status').textContent=demo?'Example data':ms.length+' weigh-ins';renderAll();
 }
-async function boot(){
-  demo=true;renderAll();
+const KEY='rep-ledger-v1';
+let store={};
+try{store=JSON.parse(localStorage.getItem(KEY)||'{}')||{}}catch(e){store={}}
+function persist(){try{localStorage.setItem(KEY,JSON.stringify(store))}catch(e){$('status').textContent='Browser storage is full or blocked'}}
+function notify(){applySnap({docs:Object.keys(store).map(k=>({data:()=>store[k]}))})}
+col={doc:id=>({
+  set:async d=>{store[id]=d;persist();notify()},
+  delete:async()=>{delete store[id];persist();notify()}})};
+function boot(){
   const h=(location.hash||'').slice(1);if(['log','train'].includes(h))document.querySelector('[data-tab='+h+']').click();
-  try{sample=await claude.use('sample')}catch(e){}
-  try{
-    const user=await claude.use('user'),db=await claude.use('db');
-    if(!user||!db){$('status').textContent='Example data (sign in to save)';return}
-    uid=await user.id();col=db.collection('data/users/'+uid);
-    const timer=setTimeout(()=>{$('status').textContent='Example data'},10000);
-    col.onSnapshot(s=>{clearTimeout(timer);applySnap(s)},()=>{clearTimeout(timer);$('status').textContent='Could not load saved data'});
-  }catch(e){$('status').textContent='Example data'}
+  notify();
 }
 boot();
 })();
 </script>
-
-</body></html>
+</body>
+</html>
